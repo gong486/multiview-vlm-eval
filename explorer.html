@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>ViewProbe / 多视角问答复盘</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f3;color:#183347;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(1120px,94%);margin:28px auto}
+header,nav,.rail,.models{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header{font:bold 15px monospace;justify-content:space-between;border-bottom:1px solid #9ab0b5;padding:12px 0;letter-spacing:.08em}
+h1{font-size:clamp(23px,3vw,36px);margin:22px 0 6px}
+p{margin:5px 0 14px;color:#456070}
+select,button{background:white;border:1px solid #c7d2d7;border-radius:7px;padding:8px 12px;color:inherit;font:inherit;cursor:pointer;max-width:100%}
+button[aria-pressed=true]{background:#17394d;color:white}
+button:hover{border-color:#127068}
+.rail{gap:6px;margin:16px 0}
+.rail button{padding:5px 10px;font-size:14px}
+.models{align-items:stretch}
+article{flex:1;min-width:min(100%,310px);border:1px solid #d0dcdd;background:white;border-radius:10px;padding:16px}
+h2{font:600 15px monospace;margin:0 0 9px}
+strong{font-size:23px;display:block}
+.good{color:#007263}.bad{color:#b24121}
+small{display:block;color:#546879;font-size:14px;margin-top:6px}
+#detail{white-space:pre-wrap;font-size:15px;overflow-wrap:anywhere}
+#views{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin:10px 0}
+a{text-decoration:none;color:inherit;font:13px monospace}
+img{display:block;width:100%;height:135px;border-radius:5px;object-fit:contain;background:#e6ebec;margin-bottom:6px}
+#note{padding:11px 15px;background:#dfede8;border-radius:6px;margin:14px 0;color:#164f4b}
+footer{font-size:13px;color:#456070;margin-top:20px}
+</style>
+<main>
+<header><span>VIEWPROBE</span><span id="tag"></span></header>
+<h1>移走一张图，答案会变吗？</h1>
+<p>选一道题，再切换输入条件。左右两组结果都与本题原始输入比较。</p>
+<nav>
+<select aria-label="题目筛选" id="filter">
+<option value="matched">同时有必要和干扰视角</option><option>CityCube</option><option>UrBench</option><option>SpatialUAV</option><option value="all">全部题目</option>
+</select>
+<select aria-label="题号" id="item"></select>
+<select aria-label="实验条件" id="variant"></select>
+</nav>
+<div class="rail" id="rail"></div>
+<div class="models" id="models" aria-live="polite"></div>
+<div id="note"></div>
+<div id="views"></div>
+<p id="detail"></p>
+<footer>命中指符合原题参考答案的判分规则。移除证据后，题目可能已经无法作答。首词概率只在本题选项内归一化。灰图保留图像位置，逐张移除会缩短输入序列。</footer>
+</main>
+<script>
+const data=/*PAYLOAD*/;
+const $=id=>document.getElementById(id);
+const names={clean:"原始输入",blank_all:"全灰图",question_only:"仅文字",scene_shuffle:"更换场景",required_view_deletion:"必要视角置灰",distractor_deletion:"移除全部干扰视角",distractor_only:"只保留干扰视角",supporting_deletion:"移除辅助视角",required_only:"只保留必要视角",option_shuffle:"重排选项",order_sync:"同步重排视角",minimal_sufficient_only:"只保留最小充分集",leave_one_out:"逐张移除"};
+const roles={required:"必要",supporting:"辅助",distractor:"干扰"};
+const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el};
+const pct=x=>x>0&&x<.0005?"<0.05%":(x*100).toFixed(1)+"%";
+const status=r=>!r.valid?"未解析":r.ok?"命中":"未命中";
+function draw(){
+  const block=data[$("item").value], rows=block.cases, idx=Number($("variant").value);
+  const r=rows[idx], clean=rows.find(x=>x.f==="clean");
+  $("tag").textContent=block.bench+" / "+$("item").value;
+  $("models").replaceChildren();
+  for(const m of ["2B","8B"]){
+    const card=node("article",""), a=clean[m], b=r[m];
+    const title=node("strong",status(a)+" → "+status(b));
+    title.className=b.ok?"good":"bad";
+    card.append(node("h2","Qwen3-VL "+m), title);
+    if(a.p!==null)card.append(node("small","参考选项首词概率　"+pct(a.p)+" → "+pct(b.p)));
+    if(b.same!==null)card.append(node("small",b.same?"重排前后选中同一选项内容":"重排后选中了不同内容"));
+    if(b.answer!==undefined)card.append(node("small","原回答　"+a.answer),node("small","当前回答　"+b.answer));
+    $("models").append(card);
+  }
+  const twins=rows.filter(x=>x!==r && x.group===r.group).map(x=>names[x.f]);
+  const note=twins.length?"与「"+twins.join("、")+"」输入相同，不能作为额外的独立证据。":"本题有 "+rows.length+" 条条件记录，去重后有 "+new Set(rows.map(x=>x.group)).size+" 种输入。";
+  $("note").textContent=(r.name?r.name+"　":"")+note;
+  $("detail").textContent=r.q?r.q+"\n\n参考答案　"+r.gold:"";
+  $("views").replaceChildren();
+  for(const [label,path] of r.views||[]){
+    const link=node("a",label), img=node("img","");
+    link.href=path;link.target="_blank";link.rel="noopener";img.src=path;img.alt=label;
+    link.prepend(img);$("views").append(link);
+  }
+  [...$("rail").children].forEach(b=>b.setAttribute("aria-pressed",b.value===String(idx)));
+}
+function options(){
+  const rows=data[$("item").value].cases;
+  $("rail").replaceChildren();$("variant").replaceChildren();
+  const counts={};
+  rows.forEach((r,i)=>{
+    const name=r.role?"移除"+roles[r.role]+"视角":names[r.f];
+    counts[name]=(counts[name]||0)+1;
+    const label=name+((r.role||r.f==="minimal_sufficient_only")?" "+counts[name]:"");
+    $("variant").add(new Option(label,i));
+    if(r.role||r.f==="clean"){
+      const button=node("button",label);button.value=i;
+      button.onclick=()=>{$("variant").value=i;draw()};$("rail").append(button);
+    }
+  });
+  const first=rows.findIndex(r=>r.role==="required");
+  $("variant").value=first>=0?first:rows.findIndex(r=>r.f==="clean");draw();
+}
+function choose(){
+  $("item").replaceChildren();
+  const mode=$("filter").value;
+  for(const [id,b] of Object.entries(data)){
+    const match=["required","distractor"].every(role=>b.cases.some(x=>x.role===role));
+    if(mode==="all"||mode===b.bench||(mode==="matched"&&match))$("item").add(new Option(id,id));
+  }
+  if(mode==="matched")$("item").value="Q14";
+  options();
+}
+$("filter").onchange=choose;$("item").onchange=options;$("variant").onchange=draw;choose();
+</script>
+</html>
