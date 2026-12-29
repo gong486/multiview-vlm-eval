@@ -1,0 +1,5 @@
+method,attempts,returned,abstained,within_5,median_deg
+ORB,20,9,11,4,5.9645
+SIFT,20,11,9,4,85.0
+SIFT-mutual,20,4,16,4,1.3322
+SIFT-unique,20,5,15,4,2.61

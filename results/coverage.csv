@@ -1,0 +1,17 @@
+cohort,benchmark,questions,groups,historical,quarantined
+T2,CityCube,40,40,8,0
+T2,UrBench,20,20,6,0
+T2,SpatialUAV,40,21,6,0
+T2,All,100,81,20,0
+T3,CityCube,40,40,8,0
+T3,UrBench,25,25,7,0
+T3,SpatialUAV,35,30,6,0
+T3,All,100,95,21,0
+Both,CityCube,40,40,8,0
+Both,UrBench,20,20,6,0
+Both,SpatialUAV,17,15,5,0
+Both,All,77,75,19,0
+Union,CityCube,40,40,8,0
+Union,UrBench,25,25,7,0
+Union,SpatialUAV,58,36,7,0
+Union,All,123,101,22,0

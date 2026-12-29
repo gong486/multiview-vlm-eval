@@ -1,10 +1,31 @@
 # ViewProbe | Multi-View Vision-Language Evaluation
 
-ViewProbe tests how Qwen3-VL answers change when a camera view disappears, a scene is replaced, or the answer choices move. It pairs responses to the **same question** so that changes hidden by aggregate accuracy are easy to inspect.
+ViewProbe follows a spatial question through three stages. Which view changes the answer? Can the same scene be understood from a different camera frame? What happens when a numerical hint contradicts the images?
 
-**Shuffling the options changed 9 of 40 answers on the 2B model. Its score went up by just one.** Three answers became correct, two became incorrect, and four switched from one wrong answer to another.
+**One image pair produced a perfect round trip and two wrong rotations.** On V049, SIFT found 13 inliers in each direction. All 13 landed on a single point in the other image. The estimated angles canceled exactly, while both missed the reference by 96.6°.
 
-[Per-question results](results/by_item.csv) · [Model comparison](results/model_gap.csv) · [Reproduce the analysis](#reproduce-the-analysis) · [Methods](METHODS.md)
+[Rotation results](results/rotation.csv) · [Follow-up experiments](FOLLOWUP.md) · [Per-question VLM results](results/by_item.csv) · [Reproduce locally](#reproduce-the-analysis)
+
+![The ViewProbe inspector showing a collapsed fit on V049](results/study.png)
+
+## Frame transport and conflicting evidence
+
+The first study measured what happened when a view disappeared. Swapping two views raises a different question. For a clockwise rotation of 90° from image A to B, the reverse direction calls for 270°. A system that always returns zero passes a round-trip check. That made a comparison with the reference essential.
+
+On **10 aerial pairs** the diagnostic compares four image-matching pipelines in both directions. Requiring mutual matches and rejecting implausible scales removed the collapsed fit on V049. The price was substantial. Only four estimates survived in 20 attempts. All four were within 5°, the same number of hits as raw SIFT.
+
+| Pixel-based estimator | Returned / 20 | Within 5° / 20 | Median error on returned estimates |
+| --- | ---: | ---: | ---: |
+| ORB | 9 | 4 | 5.96° |
+| SIFT | 11 | 4 | 85.00° |
+| SIFT with mutual matches | 4 | 4 | 1.33° |
+| SIFT with unique coordinates | 5 | 4 | 2.61° |
+
+The next test crosses the image order with an aligned, conflicting or absent angle hint. The [trial generator and scorer](arbitration.py) cover 60 inputs. Model inference is pending. The rotation results above come from feature matching.
+
+The [two candidate pools](results/coverage.csv) share 77 questions. After grouping shared locations, bundles and image files, 123 distinct questions fall into 101 groups. Of those questions, 22 match earlier model inputs exactly. Within the 15 that support option shuffling, the 8B model switched answers on eight while its score moved from five correct to six. [Historical subset results](results/historical.csv) reuse archived responses.
+
+## The original 50-question study
 
 ![Original-answer match rates after removing one view, with paired differences for each of 11 CityCube questions](results/views.png)
 
@@ -64,8 +85,12 @@ Use Python 3.10+ from the repository root. The bundled numeric records support C
 python -m pip install -r requirements.txt
 python figure.py
 python explore.py
+python cohorts.py
+python study.py
 python -m unittest discover -s tests -v
 ```
+
+Open `outputs/study.html` for the rotation inspector, evidence design and linked candidate index. [Follow-up methods](FOLLOWUP.md) explain how to regenerate the local image-backed copy.
 
 Open `outputs/explorer.html` and compare Q14 with Q16. For tables alone, run `python analyze.py`. The repository excludes source images, question text, annotation instructions, and raw responses.
 

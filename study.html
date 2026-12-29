@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViewProbe · Field notes</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6f1;color:#162d34;font:15px/1.6 system-ui,sans-serif}
+main,header{width:min(1220px,94%);margin:auto}header,nav,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}header{padding:20px 0;font-weight:750;font-size:21px}
+nav button{font-size:15px;font-weight:600}header span{color:#627378;font:12px monospace;letter-spacing:.08em}nav{justify-content:flex-start;gap:6px}
+button,input,select{font:inherit;color:inherit;border:1px solid #d1dad7;background:white;padding:7px 12px;border-radius:7px;cursor:pointer}
+button:hover,button:focus-visible,button[aria-pressed=true]{background:#154c4f;color:white;border-color:#154c4f}
+.hero{background:#112f36;color:#fff;padding:28px 34px;border-radius:15px;margin:0 0 18px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px}
+.hero p{max-width:760px;color:#c6d8d8;margin-bottom:0}
+h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(24px,3vw,39px);line-height:1.18;letter-spacing:-.025em}
+h2{font-size:21px;line-height:1.35}h3{font-size:16px}small,.hint{color:#52676d;font-size:13px}
+.tag{color:#adddc5;font:600 12px monospace;letter-spacing:.1em;margin-bottom:12px}
+.count{border-left:1px solid #426069;padding:0 20px;color:#c1e5cd}
+.count b{display:block;font-size:42px;line-height:1.1}
+section{display:grid;gap:18px;margin-bottom:42px}.split{display:grid;grid-template-columns:1.22fr 1fr;gap:18px;align-items:start}
+article{background:#fff;border:1px solid #dbe2dc;border-radius:14px;padding:22px;min-width:0}
+table{width:100%;font-size:14px;font-variant-numeric:tabular-nums;border-collapse:collapse;white-space:nowrap}td,th{padding:9px 8px;text-align:right;border-bottom:1px solid #e2e7e5}th{font-size:12px;color:#52696f;background:#f4f7f5}th:first-child,td:first-child{text-align:left}
+.scroll{overflow:auto}details{margin-top:16px;border-top:1px solid #e2e7e5;padding:12px 0}summary{cursor:pointer;color:#116461;font-weight:650;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0}
+.grid button{padding:10px 2px;font:600 14px monospace;position:relative}
+.grid .picked{outline:2px solid #17424b;outline-offset:1px}.grid button i{display:block;font:12px system-ui;margin-top:4px}
+.good{color:#125747;background:#d8f1e3}.mid{color:#82521e;background:#fff0c9}.bad{color:#912e22;background:#fce0d8}.na{color:#637477;background:#eef1f1}
+.work{max-height:490px;overflow-y:auto}.work button{width:100%;text-align:left;border-radius:0;border:0;border-top:1px solid #e2e7e5;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px}
+.tools{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}.tools>*{min-width:0;max-width:100%;flex:auto}.work button span{font-size:13px}
+.question{white-space:pre-line;overflow-wrap:anywhere}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.views img{display:block;width:100%;height:148px;background:#142b32;object-fit:contain;border-radius:6px}a{color:#145959}
+strong{font-weight:700}.rule{border-left:3px solid #178676;background:#eff8f4;padding:12px 16px;margin-top:15px}.code{font:600 13px monospace;color:#517075;margin-bottom:8px}
+.bar{height:8px;background:#e8efea;border-radius:5px;margin:7px 0 14px;overflow:hidden}.bar b{display:block;height:100%;background:#1c7666}
+@media(max-width:850px){.split,.hero{grid-template-columns:1fr}.count{display:none}.hero,article{padding:17px}.work{max-height:230px}nav button{font-size:13px;padding:6px 9px}.grid{grid-template-columns:repeat(3,1fr)}header{gap:9px}.views img{height:110px}}
+</style>
+<header>ViewProbe <span id="scope"></span><nav id="nav"></nav></header>
+<main><div id="hero" class="hero"></div><section id="body"></section></main>
+<script>
+const d=/*DATA*/null
+if(!d) document.body.textContent="Run python study.py and open outputs/study.html."
+const $=id=>document.getElementById(id)
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const table=(heads,rows)=>'<div class="scroll"><table><thead><tr>'+heads.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const options=a=>a.map(x=>'<option>'+esc(x)+'</option>').join('')
+const tabs=['Rotation','Evidence','Candidates']
+const families={order_sync:'View reorder',option_shuffle:'Option shuffle',question_only:'Text only',blank_all:'Gray images'}
+let current='V049',mode='SIFT',page=0
+function hero(tag,title,desc,num,label){
+ $('hero').innerHTML='<div><div class="tag">'+tag+'</div><h1>'+title+'</h1><p>'+desc+'</p></div><div class="count"><b>'+num+'</b>'+label+'</div>'
+}
+function navigate(n){
+ page=n
+ $('nav').innerHTML=tabs.map((x,i)=>'<button data-page="'+i+'" aria-pressed="'+(n===i)+'">'+x+'</button>').join('')
+ if(n===0) rotation()
+ if(n===1) evidence()
+ if(n===2) candidates()
+}
+function source(id){
+ const s=d.private?.[id]
+ if(!s) return '<p class="hint">Source imagery and reference answers stay in the local review copy.</p>'
+ const opts=Object.entries(s.options||{}).map(([k,v])=>'<br>'+esc(k)+'　'+esc(v)).join('')
+ return '<p class="code">'+Object.entries(s.positions).map(([t,n])=>'Topic '+t+' · #'+n).join('　')+'</p><h3>'+esc(s.task)+'</h3><p class="question">'+esc(s.question)+opts+'</p><div class="views">'+s.views.map(([v,path])=>'<a target="_blank" rel="noopener" href="'+esc(path)+'"><img src="'+esc(path)+'" alt="'+esc(v)+'">'+esc(v)+' ↗</a>').join('')+'</div><details><summary>Reveal reference answer</summary>'+esc(s.answer)+'</details>'
+}
+const deg=v=>v===''?'—':(+v).toFixed(2)+'°'
+function rotation(){
+ hero('02 / FRAME TRANSPORT','Can a wrong rotation undo itself?',
+ 'Swap the two aerial views and fit the rotation again. A small round-trip error can hide two bad estimates. Select a pair to compare both directions.','10','pairs × 2 directions')
+ const methods=d.stats.map(x=>x.method), rows=d.rotation.filter(r=>r.method===mode)
+ const tiles=rows.filter(r=>r.order==='AB').map(r=>{
+  const v=r.error_deg, c=v===''?'na':+v<=5?'good':+v<=30?'mid':'bad'
+  return '<button data-pair="'+r.item+'" class="'+c+(r.item===current?' picked':'')+'">'+r.item+'<i>'+deg(v)+'</i></button>'
+ }).join('')
+ const both=rows.filter(r=>r.item===current)
+ $('body').innerHTML='<div class="split"><article><div class="row"><h2>Forward error</h2><select id="method" aria-label="Estimator">'+options(methods)+'</select></div><div class="grid">'+tiles+'</div><p class="hint">Green ≤ 5°　 Amber ≤ 30°　 Red > 30°　 Gray = abstained</p><h3>Both directions combined</h3>'+table(['Estimator','Returned','≤ 5°','Median*'],d.stats.map(r=>[r.method,r.returned+'/'+r.attempts,r.within_5+'/'+r.attempts,deg(r.median_deg)]))+'<p class="hint">* Median absolute circular error among returned estimates. An abstention never counts as a hit.</p></article><article><div class="code">'+current+' / '+mode+'</div><h2>Round-trip error　'+deg(both[1].cycle_deg)+'</h2>'+table(['Order','Matches','Inliers','Targets','Error'],both.map(r=>[r.order==='AB'?'1 → 2':'2 → 1',r.matches,r.inliers,r.unique_targets||"—",deg(r.error_deg)]))+'<p class="rule">'+(both[1].cycle_deg===''?'At least one fit was rejected. The cycle is undefined.':Math.max(...both.map(r=>+r.error_deg))>30&&+both[1].cycle_deg<5?'The estimates cancel, yet both miss the reference by more than 30°.':'Compare each direction with the reference before interpreting the cycle.')+'</p><p class="hint">'+(both.some(r=>Number(r.unique_targets)===1)?'Degenerate fit. All accepted matches in at least one direction land on a single target point. Recheck with SIFT-mutual.':'Targets count distinct inlier positions for a returned fit. A dash indicates no fit.')+'</p>'+source(current)+'<button data-item="'+current+'">Inspect candidate →</button></article></div>'
+ $('method').value=mode
+ $('method').onchange=e=>{mode=e.target.value;rotation()}
+}
+function evidence(){
+ hero('03 / EVIDENCE ARBITRATION','What changes when the hint disagrees?',
+ 'Two image orders receive the same two numeric hints. Each order also has a no-hint control. These are planned inputs. The behavioral results below come from the earlier ViewProbe runs.','60','inputs · awaiting inference')
+ const cells=d.private?.[current]?.angles||['θ','360° − θ']
+ const keys=d.totals.filter(t=>t.condition==='option_shuffle')
+ $('body').innerHTML='<div class="split"><article><h2>Crossed design · '+current+'</h2>'+table(['Image order','No hint','Hint A','Hint B'],[['1 → 2','Control','Aligned','Conflict'],['2 → 1','Control','Conflict','Aligned']])+'<p>Hint A = '+cells[0]+'　·　Hint B = '+cells[1]+'</p><p class="hint">The scorer compares circular error under aligned and conflicting hints, counts invalid replies and tracks which angle is closer. The hint deliberately contains a candidate answer.</p></article><article><h2>Earlier runs · changed option content</h2>'+keys.map(t=>'<div class="row">Qwen3-VL '+t.model+'<b>'+t.changed+' / '+t.comparable+'</b></div><div class="bar"><b style="width:'+100*t.changed/t.comparable+'%"></b></div>').join('')+'<p class="hint">Only questions with shuffled choices and two parseable replies contribute. Option labels are mapped back to content.</p></article></div><article><h2>Historical comparison · 22 matched inputs</h2>'+table(['Model','Intervention','Questions','Before','After','Gained','Lost','Invalid before / after'],d.totals.map(t=>[t.model,families[t.condition],t.questions,t.before,t.after,t.gained,t.lost,t.invalid_before+' / '+t.invalid_after]))+'<p class="hint">Counts use the original answer key. Parse failures count as misses. The question-only and gray-image conditions may no longer be answerable. Candidate membership does not establish cue use.</p></article>'
+}
+function candidates(){
+ hero('01 + 02 + 03 / CANDIDATE REGISTER','Two studies, one review queue.',
+ 'The two packs overlap on 77 questions. Review each input in context and keep connected records together when splitting. Example labels are excluded from completed work.',d.cohort.length,'distinct questions')
+ $('body').innerHTML='<div class="split"><article><div class="tools"><input id="q" aria-label="Find" placeholder="Find V049, Q16, G041…"><select id="bench" aria-label="Benchmark">'+options(['All datasets','CityCube','UrBench','SpatialUAV'])+'</select><select id="subset" aria-label="Subset">'+options(['All candidates','Both topics','Topic 2 only','Topic 3 only','Historical','Examples','Shared group','Train','Val','Test',...(d.private?['Topic 2 queue','Topic 3 queue']:[])])+'</select></div><div class="row"><p id="count"></p><button id="clear">Reset</button></div><div class="work" id="work"></div></article><article id="card"></article></div>'
+ let active=current
+ function draw(){
+  const key=$('q').value.trim().toLowerCase(),i=$('subset').selectedIndex
+  const queue=d.queues?.[i-8]||[]
+  const priority=new Map(queue.map(r=>[r.item,r.priority]))
+  const rows=d.cohort.filter(r=>(!$('bench').selectedIndex||$('bench').value===r.benchmark)&&[true,r.topic2&&r.topic3,r.topic2&&!r.topic3,r.topic3&&!r.topic2,r.historical,r.topic2==='example'||r.topic3==='example',d.cohort.some(x=>x.group===r.group&&x!==r),r.partition==='train',r.partition==='val',r.partition==='test',priority.has(r.item),priority.has(r.item)][i]&&[r.item,r.group,r.historical,d.private?.[r.item]?.task||''].join(' ').toLowerCase().includes(key))
+  if(queue.length) rows.sort((a,b)=>priority.get(a.item)-priority.get(b.item))
+  if(!rows.some(r=>r.item===active))active=rows[0]?.item
+  $('count').textContent=rows.length+' questions · '+new Set(rows.map(r=>r.group)).size+' groups'
+  $('work').innerHTML=rows.map(r=>'<button data-open="'+r.item+'" aria-pressed="'+(r.item===active)+'"><b>'+(queue.length?'#'+priority.get(r.item)+' ':'')+r.item+'　'+r.benchmark+'</b><span>'+r.group+'　'+r.partition+'　'+(r.historical||'—')+'</span></button>').join('')
+  const r=rows.find(r=>r.item===active)
+  if(!r){$('card').textContent='No matching questions.';return}
+  const peers=d.cohort.filter(x=>x.group===r.group).map(x=>x.item).join(', ')
+  $('card').innerHTML='<div class="code">'+r.item+' / '+r.group+' / '+r.partition+'</div><h2>'+r.benchmark+' · '+r.views+' views</h2><p>Frame transport　<b>'+(r.topic2||'—')+'</b><br>Evidence arbitration　<b>'+(r.topic3||'—')+'</b></p><p class="hint">Keep together　'+peers+'</p>'+source(active)+(d.history[active]?'<details><summary>Earlier responses · '+r.historical+'</summary>'+table(['Model','Condition','Before','After'],d.history[active].map(a=>[a[0],families[a[1]],a[2],a[3]]))+'</details>':'')+(d.rotation.some(x=>x.item===active)?'<button data-pair="'+active+'">Compare rotations →</button>':'')
+ }
+ $('q').oninput=$('bench').onchange=$('subset').onchange=draw
+ $('clear').onclick=()=>{$('q').value='';$('bench').selectedIndex=$('subset').selectedIndex=0;draw()}
+ $('work').onclick=e=>{const b=e.target.closest('button');if(b){active=b.dataset.open;draw()}}
+ draw()
+ const focus=$('work').querySelector('[aria-pressed=true]')
+ if(focus)$('work').scrollTop=focus.offsetTop-$('work').firstElementChild.offsetTop
+}
+document.onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ if(b.dataset.page!==undefined)navigate(+b.dataset.page)
+ if(b.dataset.pair){current=b.dataset.pair;navigate(0)}
+ if(b.dataset.item){current=b.dataset.item;navigate(2)}
+}
+if(d){$('scope').textContent=d.private?'LOCAL REVIEW  /  PRIVATE':'FIELD NOTES  /  PUBLIC';navigate(0)}
+</script>
+</html>
